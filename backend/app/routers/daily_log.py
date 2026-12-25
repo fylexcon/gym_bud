@@ -214,3 +214,28 @@ async def get_daily_summary(user_id: str, log_date: str):
         raise
     except Exception as e:
         raise HTTPException(status_code=404, detail=f"No log found for {log_date}")
+
+
+@router.delete("/log/{log_id}")
+async def delete_daily_log(log_id: str, user_id: str):
+    """
+    Delete one daily log. The user_id filter keeps a user from
+    deleting someone else's log.
+    """
+    try:
+        result = (
+            supabase_admin.table("daily_logs")
+            .delete()
+            .eq("id", log_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+    except Exception as e:
+        logger.error(f"Daily log delete error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to delete daily log")
+
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Daily log not found")
+
+    logger.info(f"🗑️ Daily log {log_id} deleted for user {user_id}")
+    return {"success": True, "deleted_id": log_id}

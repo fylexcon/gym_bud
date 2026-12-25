@@ -71,3 +71,16 @@ export async function getDailySummary(
   });
   return data;
 }
+
+
+/**
+ * Delete one daily log by its id.
+ */
+export async function deleteDailyLog(
+  userId: string,
+  logId: string,
+): Promise<void> {
+  await api.delete(`/api/v1/daily-log/log/${logId}`, {
+    params: { user_id: userId },
+  });
+}

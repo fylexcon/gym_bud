@@ -3,16 +3,18 @@
  *
  * Single-page form for logging meals, sleep, workout performance,
  * and subjective feedback. Submits to /api/v1/daily-log/log.
+ * Also lists recent logs, each of which can be deleted.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TextInput, TouchableOpacity,
   StyleSheet, Alert, ActivityIndicator, Switch,
 } from 'react-native';
 import { colors, spacing, textStyles, borderRadius, layout } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
-import { submitDailyLog } from '../../services/dailyLogService';
+import { submitDailyLog, getRecentLogs, deleteDailyLog } from '../../services/dailyLogService';
+import { DailyLog } from '../../types/fitcheck';
 
 export default function DailyLogScreen() {
   const user = useAuthStore((s) => s.user);
@@ -27,6 +29,52 @@ export default function DailyLogScreen() {
   const [energy, setEnergy] = useState('moderate');
   const [mood, setMood] = useState('good');
   const [notes, setNotes] = useState('');
+
+  // Recent logs
+  const [recentLogs, setRecentLogs] = useState<DailyLog[]>([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const loadRecentLogs = useCallback(async () => {
+    if (!user) return;
+    setLogsLoading(true);
+    try {
+      const logs = await getRecentLogs(user.id, 7);
+      setRecentLogs(logs ?? []);
+    } catch {
+      // Keep the form usable even if the list fails to load
+    } finally {
+      setLogsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadRecentLogs();
+  }, [loadRecentLogs]);
+
+  function confirmDelete(log: DailyLog) {
+    Alert.alert(
+      'Delete log?',
+      `The log for ${formatLogDate(log.log_date)} will be removed. This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => handleDelete(log.id) },
+      ],
+    );
+  }
+
+  async function handleDelete(logId: string) {
+    if (!user) return;
+    setDeletingId(logId);
+    try {
+      await deleteDailyLog(user.id, logId);
+      setRecentLogs((logs) => logs.filter((l) => l.id !== logId));
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.detail || 'Failed to delete log');
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function handleSubmit() {
     if (!user) return;
@@ -48,6 +96,7 @@ export default function DailyLogScreen() {
         message += `\n\n⚡ Your plan was adapted: ${result.adaptation_reasons?.join(', ')}`;
       }
       Alert.alert('✅ Logged', message);
+      loadRecentLogs();
     } catch (err: any) {
       Alert.alert('Error', err?.response?.data?.detail || 'Failed to save log');
     } finally {
@@ -123,8 +172,46 @@ export default function DailyLogScreen() {
       <TouchableOpacity style={[styles.submitButton, loading && styles.buttonDisabled]} onPress={handleSubmit} disabled={loading}>
         {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.submitText}>Save Daily Log ✓</Text>}
       </TouchableOpacity>
+
+      {/* Recent logs */}
+      <View style={[styles.section, styles.recentSection]}>
+        <Text style={styles.sectionTitle}>📅 Recent Logs</Text>
+        {logsLoading && recentLogs.length === 0 ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : recentLogs.length === 0 ? (
+          <Text style={styles.emptyText}>No logs yet. Save one above.</Text>
+        ) : (
+          recentLogs.map((log) => (
+            <View key={log.id} style={styles.logRow}>
+              <View style={styles.logInfo}>
+                <Text style={styles.logDate}>{formatLogDate(log.log_date)}</Text>
+                <Text style={styles.logMeta}>
+                  {log.sleep_hours != null ? `😴 ${log.sleep_hours}h  ` : ''}
+                  {`💧 ${log.water_ml ?? 0}ml  `}
+                  {log.workout_completed ? '🏋️ done' : '🏋️ rest'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.deleteButton}
+                onPress={() => confirmDelete(log)}
+                disabled={deletingId === log.id}
+              >
+                {deletingId === log.id
+                  ? <ActivityIndicator color={colors.error} size="small" />
+                  : <Text style={styles.deleteText}>Delete</Text>}
+              </TouchableOpacity>
+            </View>
+          ))
+        )}
+      </View>
     </ScrollView>
   );
+}
+
+function formatLogDate(logDate: string): string {
+  // log_date is YYYY-MM-DD; build the date locally so it doesn't shift a day
+  const [y, m, d] = logDate.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 const styles = StyleSheet.create({
@@ -163,4 +250,21 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.6 },
   submitText: { ...textStyles.bodyMedium, color: colors.text },
+
+  recentSection: { marginTop: spacing['2xl'] },
+  emptyText: { ...textStyles.body, color: colors.textMuted },
+  logRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceBorder,
+    borderRadius: borderRadius.md, padding: spacing.md, marginBottom: spacing.sm,
+  },
+  logInfo: { flex: 1, marginRight: spacing.md },
+  logDate: { ...textStyles.bodyMedium, color: colors.text },
+  logMeta: { ...textStyles.caption, color: colors.textSecondary, marginTop: 2 },
+  deleteButton: {
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    borderRadius: borderRadius.md, borderWidth: 1, borderColor: colors.error,
+    minWidth: 72, alignItems: 'center',
+  },
+  deleteText: { ...textStyles.caption, color: colors.error, fontWeight: '600' },
 });
