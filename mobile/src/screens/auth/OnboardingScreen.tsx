@@ -69,6 +69,27 @@ export default function OnboardingScreen({ navigation }: any) {
     }
   }
 
+  // Skip the photo step: save what the profile endpoint accepts and finish
+  async function handleSkipPhotos() {
+    if (!user) return;
+    setLoading(true);
+    try {
+      await api.put('/api/v1/users/me', {
+        weight_kg: weightKg ? parseFloat(weightKg) : undefined,
+        fitness_goal: goal,
+        weak_points: weakPoints,
+        equipment_access: equipment,
+      }, { params: { user_id: user.id } });
+      Alert.alert('Profile saved', 'You can add your photos and generate your plan later from the Workout tab.', [
+        { text: 'OK', onPress: () => navigation.canGoBack() && navigation.goBack() },
+      ]);
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.detail || 'Could not save your profile. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleSubmit() {
     if (!photos.front || !photos.back || !photos.side) {
       Alert.alert('Photos Required', 'Please upload front, back, and side photos');
@@ -225,6 +246,9 @@ export default function OnboardingScreen({ navigation }: any) {
               <Text style={styles.submitButtonText}>Complete Onboarding 🚀</Text>
             )}
           </TouchableOpacity>
+          <TouchableOpacity style={styles.skipButton} onPress={handleSkipPhotos} disabled={loading}>
+            <Text style={styles.skipButtonText}>Sonra yap · Skip photos for now</Text>
+          </TouchableOpacity>
         </View>
       )}
     </ScrollView>
@@ -282,4 +306,6 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.6 },
   submitButtonText: { ...textStyles.bodyMedium, color: colors.textInverse },
+  skipButton: { marginTop: spacing.md, paddingVertical: spacing.md, alignItems: 'center' },
+  skipButtonText: { ...textStyles.bodyMedium, color: colors.textSecondary },
 });

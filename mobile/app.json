@@ -19,6 +19,7 @@
     },
     "android": {
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0A0A0F"
       },
       "package": "com.gymbud.app",
@@ -39,6 +40,7 @@
       "eas": {
         "projectId": "ad4ffff2-e95e-4bd8-b3d2-feb8ad46f926"
       }
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
