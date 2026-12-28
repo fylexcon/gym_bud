@@ -3,7 +3,8 @@
  *
  * Single-page form for logging meals, sleep, workout performance,
  * and subjective feedback. Submits to /api/v1/daily-log/log.
- * Also lists recent logs, each of which can be deleted.
+ * Also lists recent logs, each of which can be deleted. If today's log
+ * already exists, the form is filled from it and saving updates it.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -39,14 +40,29 @@ export default function DailyLogScreen() {
     if (!user) return;
     setLogsLoading(true);
     try {
-      const logs = await getRecentLogs(user.id, 7);
-      setRecentLogs(logs ?? []);
+      const logs = (await getRecentLogs(user.id, 7)) ?? [];
+      setRecentLogs(logs);
+      const todays = logs.find((l) => l.log_date === localToday());
+      if (todays) fillForm(todays);
     } catch {
       // Keep the form usable even if the list fails to load
     } finally {
       setLogsLoading(false);
     }
   }, [user]);
+
+  const hasTodaysLog = recentLogs.some((l) => l.log_date === localToday());
+
+  function fillForm(log: DailyLog) {
+    setSleepHours(log.sleep_hours != null ? String(log.sleep_hours) : '');
+    if (log.sleep_quality) setSleepQuality(log.sleep_quality);
+    setWaterMl(String(log.water_ml ?? 0));
+    setWorkoutCompleted(!!log.workout_completed);
+    setRpe(log.overall_rpe != null ? String(log.overall_rpe) : '');
+    if (log.energy_level) setEnergy(log.energy_level);
+    if (log.mood) setMood(log.mood);
+    setNotes(log.notes ?? '');
+  }
 
   useEffect(() => {
     loadRecentLogs();
@@ -81,6 +97,7 @@ export default function DailyLogScreen() {
     setLoading(true);
     try {
       const result = await submitDailyLog(user.id, {
+        log_date: localToday(),
         sleep_hours: sleepHours ? parseFloat(sleepHours) : undefined,
         sleep_quality: sleepQuality,
         water_ml: parseInt(waterMl) || 0,
@@ -91,7 +108,7 @@ export default function DailyLogScreen() {
         notes: notes || undefined,
       });
 
-      let message = 'Daily log saved!';
+      let message = hasTodaysLog ? "Today's log updated!" : 'Daily log saved!';
       if (result.adaptation_triggered) {
         message += `\n\n⚡ Your plan was adapted: ${result.adaptation_reasons?.join(', ')}`;
       }
@@ -170,7 +187,7 @@ export default function DailyLogScreen() {
 
       {/* Submit */}
       <TouchableOpacity style={[styles.submitButton, loading && styles.buttonDisabled]} onPress={handleSubmit} disabled={loading}>
-        {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.submitText}>Save Daily Log ✓</Text>}
+        {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.submitText}>{hasTodaysLog ? "Update Today's Log ✓" : 'Save Daily Log ✓'}</Text>}
       </TouchableOpacity>
 
       {/* Recent logs */}
@@ -206,6 +223,13 @@ export default function DailyLogScreen() {
       </View>
     </ScrollView>
   );
+}
+
+function localToday(): string {
+  // YYYY-MM-DD in the phone's own time zone
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function formatLogDate(logDate: string): string {

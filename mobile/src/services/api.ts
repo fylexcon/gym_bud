@@ -31,9 +31,10 @@ function getDevBaseUrl(): string {
   return 'http://localhost:8000';
 }
 
-const API_BASE_URL = __DEV__
-  ? getDevBaseUrl()
-  : 'https://gymbud-api-4ufh.onrender.com';         // Production Render URL
+// EXPO_PUBLIC_API_URL (set at build time) overrides both, e.g. to point
+// an APK at a backend running on a laptop on the same Wi-Fi.
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL
+  || (__DEV__ ? getDevBaseUrl() : 'https://gymbud-api-4ufh.onrender.com');  // Production Render URL
 
 const api = axios.create({
   baseURL: API_BASE_URL,

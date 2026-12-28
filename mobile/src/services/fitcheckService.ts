@@ -91,7 +91,7 @@ export async function uploadFitcheckPhoto(
   success: boolean;
   photo_id: string;
   photo_url: string;
-  ai_analysis: FitcheckAnalysis;
+  ai_analysis: FitcheckAnalysis | null;
 }> {
   // Build FormData for multipart upload
   const formData = new FormData();

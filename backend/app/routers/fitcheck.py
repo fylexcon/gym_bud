@@ -78,12 +78,16 @@ async def upload_fitcheck(
             prev_result.data[0].get("ai_analysis") if prev_result.data else None
         )
 
-        # 5. Run AI analysis
-        ai_analysis = await analyze_daily_fitcheck(
-            current_image=current_image,
-            user_context=user_context,
-            previous_analysis=previous_analysis,
-        )
+        # 5. Run AI analysis (non-fatal: the photo is kept even if AI fails)
+        try:
+            ai_analysis = await analyze_daily_fitcheck(
+                current_image=current_image,
+                user_context=user_context,
+                previous_analysis=previous_analysis,
+            )
+        except Exception as ai_err:
+            logger.warning(f"Fitcheck AI analysis failed (photo still saved): {ai_err}")
+            ai_analysis = None
 
         # 6. Store in database
         record = {
@@ -106,7 +110,7 @@ async def upload_fitcheck(
 
         return {
             "success": True,
-            "message": "Fitcheck photo uploaded and analyzed",
+            "message": "Fitcheck photo uploaded" + (" and analyzed" if ai_analysis else ""),
             "photo_id": insert_result.data[0]["id"],
             "photo_url": storage_path,
             "ai_analysis": ai_analysis,

@@ -43,8 +43,11 @@ export default function FitcheckCameraScreen() {
     setUploading(true);
     try {
       const result = await uploadFitcheckPhoto(user.id, capturedUri, selectedPose);
-      setAnalysis(result.ai_analysis);
-      Alert.alert('✅ Fitcheck Uploaded!', 'AI analysis is ready.');
+      setAnalysis(result.ai_analysis ?? null);
+      Alert.alert(
+        '✅ Fitcheck Uploaded!',
+        result.ai_analysis ? 'AI analysis is ready.' : 'Photo saved. AI analysis is not available right now.',
+      );
     } catch (err: any) {
       Alert.alert('Upload Failed', err?.response?.data?.detail || 'Please try again');
     } finally {
@@ -110,9 +113,9 @@ export default function FitcheckCameraScreen() {
         <View style={styles.analysisCard}>
           <Text style={styles.analysisTitle}>AI Analysis</Text>
           <Text style={styles.analysisText}>💪 {analysis.motivation}</Text>
-          {analysis.notable_changes.length > 0 && (
+          {(analysis.notable_changes?.length ?? 0) > 0 && (
             <Text style={styles.analysisText}>
-              📈 Changes: {analysis.notable_changes.join(', ')}
+              📈 Changes: {analysis.notable_changes?.join(', ')}
             </Text>
           )}
           {analysis.recommended_focus && (
