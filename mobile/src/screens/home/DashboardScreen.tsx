@@ -82,7 +82,9 @@ export default function DashboardScreen() {
             </TouchableOpacity>
           </>
         ) : (
-          <Text style={styles.cardMeta}>Rest day — recover and come back stronger</Text>
+          <Text style={styles.cardMeta}>
+            {activePlan ? 'Rest day — recover and come back stronger' : 'No plan yet — set one up on the Workout tab'}
+          </Text>
         )}
       </View>
 

@@ -18,6 +18,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { colors, spacing, textStyles, borderRadius, layout } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../services/api';
+import { generateProgram, getActivePlan } from '../../services/planService';
+import { useWorkoutStore } from '../../store/workoutStore';
 
 const WEAK_POINT_OPTIONS = [
   'upper_chest', 'lower_chest', 'front_delts', 'side_delts', 'rear_delts',
@@ -36,6 +38,7 @@ const GOAL_OPTIONS = [
 export default function OnboardingScreen({ navigation }: any) {
   const user = useAuthStore((s) => s.user);
   const updateUser = useAuthStore((s) => s.updateUser);
+  const setActivePlan = useWorkoutStore((s) => s.setActivePlan);
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
 
@@ -102,8 +105,18 @@ export default function OnboardingScreen({ navigation }: any) {
       });
 
       updateUser({ onboarding_completed: true });
-      Alert.alert('🎉 Onboarding Complete!', 'Generating your personalized plan...', [
-        { text: 'Let\'s Go!' },
+
+      // Generate the AI plan right away; onboarding stays saved even if this fails
+      let planMessage = 'Your personalized plan is ready.';
+      try {
+        await generateProgram(user?.id || '');
+        const plan = await getActivePlan(user?.id || '');
+        if (plan) setActivePlan(plan);
+      } catch {
+        planMessage = 'Profile saved. The AI plan could not be generated right now, try "Generate plan" on the Workout tab later.';
+      }
+      Alert.alert('🎉 Onboarding Complete!', planMessage, [
+        { text: "Let's Go!", onPress: () => navigation.canGoBack() && navigation.goBack() },
       ]);
     } catch (err: any) {
       Alert.alert('Error', err?.response?.data?.detail || 'Onboarding failed');

@@ -5,16 +5,38 @@
  * Each day is expandable to show exercises, sets, and techniques.
  */
 
-import React, { useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, textStyles, borderRadius } from '../../theme';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useAuthStore } from '../../store/authStore';
-import { getActivePlan } from '../../services/planService';
+import { getActivePlan, generateProgram } from '../../services/planService';
 
 export default function WorkoutPlanScreen() {
   const user = useAuthStore((s) => s.user);
   const { activePlan, setActivePlan } = useWorkoutStore();
+  const navigation = useNavigation<any>();
+  const [generating, setGenerating] = useState(false);
+
+  async function handleGenerate() {
+    if (!user) return;
+    setGenerating(true);
+    try {
+      await generateProgram(user.id);
+      const plan = await getActivePlan(user.id);
+      if (plan) setActivePlan(plan);
+    } catch (err: any) {
+      Alert.alert(
+        'Plan not generated',
+        err?.response?.data?.detail?.includes('onboarding')
+          ? 'Complete onboarding first.'
+          : 'The AI coach is not available right now. Please try again later.',
+      );
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   useEffect(() => {
     if (user && !activePlan) {
@@ -54,7 +76,17 @@ export default function WorkoutPlanScreen() {
 
       {days.length === 0 && (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>Complete onboarding to generate your plan</Text>
+          <Text style={styles.emptyIcon}>🏋️</Text>
+          <Text style={styles.emptyTitle}>No plan yet</Text>
+          <Text style={styles.emptyText}>Tell us about your body and goal, and GymBud's AI coach builds your weekly plan.</Text>
+          <TouchableOpacity style={styles.emptyButton} onPress={() => navigation.navigate('Onboarding')}>
+            <Text style={styles.emptyButtonText}>Start onboarding →</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.emptySecondary} onPress={handleGenerate} disabled={generating}>
+            {generating
+              ? <ActivityIndicator color={colors.primary} />
+              : <Text style={styles.emptySecondaryText}>Already onboarded? Generate plan</Text>}
+          </TouchableOpacity>
         </View>
       )}
     </ScrollView>
@@ -86,6 +118,19 @@ const styles = StyleSheet.create({
   },
   startButtonText: { ...textStyles.bodyMedium, color: colors.primary },
 
-  emptyState: { alignItems: 'center', marginTop: spacing['3xl'] },
-  emptyText: { ...textStyles.body, color: colors.textMuted, textAlign: 'center' },
+  emptyState: {
+    alignItems: 'center', marginTop: spacing.xl, padding: spacing.xl,
+    backgroundColor: colors.surface, borderRadius: borderRadius.lg,
+    borderWidth: 1, borderColor: colors.surfaceBorder,
+  },
+  emptyIcon: { fontSize: 40, marginBottom: spacing.md },
+  emptyTitle: { ...textStyles.h3, color: colors.text, marginBottom: spacing.sm },
+  emptyText: { ...textStyles.body, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.xl },
+  emptyButton: {
+    backgroundColor: colors.primary, borderRadius: borderRadius.md,
+    paddingVertical: spacing.md, paddingHorizontal: spacing.xl, alignSelf: 'stretch', alignItems: 'center',
+  },
+  emptyButtonText: { ...textStyles.bodyMedium, color: colors.text },
+  emptySecondary: { marginTop: spacing.md, paddingVertical: spacing.sm, alignItems: 'center' },
+  emptySecondaryText: { ...textStyles.caption, color: colors.primary },
 });
