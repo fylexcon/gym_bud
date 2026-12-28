@@ -9,7 +9,13 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuthStore } from '../store/authStore';
+import { Text } from 'react-native';
 import { colors } from '../theme';
+
+// Emoji tab icons: no icon font needed in the APK
+function TabIcon({ emoji, focused }: { emoji: string; focused: boolean }) {
+  return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{emoji}</Text>;
+}
 
 // ─── Screens ────────────────────────────────
 // Auth
@@ -74,27 +80,27 @@ function MainNavigator() {
       <MainTab.Screen
         name="Dashboard"
         component={DashboardScreen}
-        options={{ tabBarLabel: 'Home' }}
+        options={{ tabBarLabel: 'Home', tabBarIcon: ({ focused }) => <TabIcon emoji="🏠" focused={focused} /> }}
       />
       <MainTab.Screen
         name="Workout"
         component={WorkoutPlanScreen}
-        options={{ tabBarLabel: 'Workout' }}
+        options={{ tabBarLabel: 'Workout', tabBarIcon: ({ focused }) => <TabIcon emoji="💪" focused={focused} /> }}
       />
       <MainTab.Screen
         name="FitcheckTab"
         component={FitcheckCameraScreen}
-        options={{ tabBarLabel: 'Fitcheck' }}
+        options={{ tabBarLabel: 'Fitcheck', tabBarIcon: ({ focused }) => <TabIcon emoji="📸" focused={focused} /> }}
       />
       <MainTab.Screen
         name="DailyLog"
         component={DailyLogScreen}
-        options={{ tabBarLabel: 'Log' }}
+        options={{ tabBarLabel: 'Log', tabBarIcon: ({ focused }) => <TabIcon emoji="📝" focused={focused} /> }}
       />
       <MainTab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ tabBarLabel: 'Profile' }}
+        options={{ tabBarLabel: 'Profile', tabBarIcon: ({ focused }) => <TabIcon emoji="👤" focused={focused} /> }}
       />
     </MainTab.Navigator>
   );
